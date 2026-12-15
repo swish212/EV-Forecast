@@ -73,8 +73,10 @@ vat = info["vat"]
 table["price"] = table["price_exc"] * vat
 table["local"] = table.index.tz_convert(TZ)
 
-for day, cols in info["gaps"].items():
-    st.warning(f"Missing inputs for {day:%a %d %b} ({', '.join(cols)}); those half-hours have no forecast.")
+for col, ts in info["gaps"].items():
+    first, last = min(ts).tz_convert(TZ), max(ts).tz_convert(TZ)
+    st.warning(f"Input `{col}` is missing for {len(ts)} half-hours ({first:%a %d %b %H:%M} to {last:%a %d %b %H:%M}); "
+               "those half-hours have no forecast.")
 
 # ---------------------------------------------------------------- driver settings
 with st.sidebar:
@@ -128,7 +130,7 @@ st.caption("Costs use published prices where they exist and forecasts elsewhere,
            + ("VAT on household electricity is currently 0%." if abs(vat - 1) < 0.005 else f"Prices include VAT (×{vat:.2f})."))
 
 # chart: last two published days and the forecast days
-start = slots_in_local_day(info["last_published_day"] - dt.timedelta(days=1))[0]
+start = slots_in_local_day((info["published_until"].tz_convert(TZ) - pd.Timedelta(days=2)).date())[0]
 view = table.loc[start:].reset_index(names="ts")
 view["Source"] = view["published_exc"].notna().map({True: "Published", False: "Forecast"})
 view["Charging"] = view["ts"].isin(res["smart"][res["smart"] > 0].index)
@@ -163,8 +165,9 @@ with st.expander("How this works and how far to trust it"):
   1, 2 and 3 days ahead, trained on Agile West Midlands prices from 30 September 2024 to
   29 September 2026. Inputs: time of day, day of week and month; prices 1–3, 7 and 14 days earlier;
   NESO embedded wind and solar generation; Open-Meteo wind speed, solar radiation and cloud cover.
-- **Published prices.** Octopus publishes the next day's prices at about 16:00. Last complete published
-  day: **{info['last_published_day']:%a %d %b}**. The following three days are forecast.
+- **Published prices.** Octopus publishes the next day's prices at about 16:00, covering 23:00 to 23:00.
+  Prices are published up to **{info['published_until'].tz_convert(TZ):%a %d %b %H:%M}**; every half-hour
+  for the following three days is forecast, each with the 1-, 2- or 3-day model as far ahead as it lies.
 - **Accuracy.** In the dissertation's walk-forward test (October 2025 to September 2026) the model's mean
   absolute error was about 3.1, 3.4 and 3.6 p/kWh at one, two and three days ahead. Those tests used
   *observed* wind, solar and weather. Here the model receives *forecasts* of them, so expect larger

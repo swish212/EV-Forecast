@@ -36,12 +36,16 @@ def test_parsers(samples):
 
 def test_forecast_three_days(samples, models):
     _, get = samples
-    table, info = make_forecast(models, fetch.agile_rates(get=get), fetch.neso_embedded(get=get), fetch.weather(get=get))
-    assert not info["gaps"]
-    for h, day in zip(HORIZONS, info["forecast_days"]):
-        idx = slots_in_local_day(day)
-        fc = table.loc[idx, "forecast_exc"]
-        assert fc.notna().all() and fc.between(-30, 110).all(), (h, day)
+    rates = fetch.agile_rates(get=get)
+    table, info = make_forecast(models, rates, fetch.neso_embedded(get=get), fetch.weather(get=get))
+    assert not info["gaps"], info["gaps"].keys()
+    # published prices end at 23:00 local, as Agile's do
+    assert info["published_until"].tz_convert(TZ).hour == 23
+    fc = table.loc[info["published_until"]:]
+    assert len(fc) == 3 * 48
+    assert fc["forecast_exc"].notna().all() and fc["forecast_exc"].between(-30, 110).all()
+    assert sorted(fc["horizon"].unique()) == [1, 2, 3]
+    assert table.loc[:info["published_until"] - pd.Timedelta(minutes=30), "forecast_exc"].isna().all()
     assert abs(info["vat"] - 1.0) < 1e-6
 
 

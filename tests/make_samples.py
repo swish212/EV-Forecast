@@ -14,7 +14,7 @@ def build(folder: Path, published_until_tomorrow=True):
     today = pd.Timestamp.now(tz=TZ).normalize()
     last_pub = today + pd.Timedelta(days=1 if published_until_tomorrow else 0)
     start = (today - pd.Timedelta(days=22)).tz_convert("UTC")
-    end_pub = (last_pub + pd.Timedelta(days=1)).tz_convert("UTC")
+    end_pub = (last_pub + pd.Timedelta(hours=23)).tz_convert("UTC")  # Agile days run 23:00 to 23:00
     end_all = (today + pd.Timedelta(days=15)).tz_convert("UTC")
     grid = pd.date_range(start, end_all, freq="30min", inclusive="left")
     # borrow a winter stretch of real data, laid onto the new dates

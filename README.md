@@ -8,7 +8,7 @@ It is a live demonstration of the gradient boosting model from the MSc Data Scie
 *Forecast-based smart EV charging on Agile Octopus prices* (Saheed, student 2538938,
 University of Wolverhampton, 2026).
 
-**Live app:**  https://ev-forecast.streamlit.app/
+**Live app:** https://ev-forecast.streamlit.app/
 
 ## How it works
 
@@ -16,7 +16,9 @@ University of Wolverhampton, 2026).
    - Agile Octopus half-hourly prices from the Octopus Energy API (product `AGILE-24-10-01`, region E);
    - NESO's embedded wind and solar generation forecasts (up to 14 days ahead);
    - Open-Meteo's hourly forecast of wind speed, solar radiation and cloud cover at 52.55° N, 2.18° W.
-2. **Forecasts prices.** One `HistGradientBoostingRegressor` per horizon (1, 2 and 3 days ahead),
+2. **Forecasts prices.** Octopus publishes each day's prices at about 16:00, covering 23:00 to 23:00, so
+   every half-hour after the last published price is forecast, up to three days ahead, using the model
+   for the smallest horizon whose lagged price is already published. One `HistGradientBoostingRegressor` per horizon (1, 2 and 3 days ahead),
    trained when the app starts on Agile West Midlands prices from 30 September 2024 to
    29 September 2026 (`data/train.csv`). Settings: learning rate 0.1, 400 trees, 7 leaves,
    40 observations per leaf, early stopping off, random state 42. The inputs are the dissertation's
@@ -49,6 +51,18 @@ Tests (use saved sample responses, no internet needed):
 pip install -r requirements.txt -r requirements-dev.txt
 pytest -q
 ```
+
+## Repository contents
+
+| Path | What it is |
+|---|---|
+| `app.py` | The Streamlit page |
+| `src/fetch.py` | Calls to the Octopus, NESO and Open-Meteo APIs |
+| `src/features.py` | Feature building and model training, shared by training and live forecasting |
+| `src/forecast.py` | Builds the live half-hourly forecast |
+| `src/schedule.py` | Cheapest-slots charging scheduler and costing |
+| `data/train.csv` | Cleaned training data, 30 Sep 2024 to 29 Sep 2026 (35,040 half-hours) |
+| `tests/` | Automated tests using generated sample API responses |
 
 ## Data sources and licences
 
