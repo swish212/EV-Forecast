@@ -8,7 +8,7 @@ It is a live demonstration of the gradient boosting model from the MSc Data Scie
 *Forecast-based smart EV charging on Agile Octopus prices* (Saheed, student 2538938,
 University of Wolverhampton, 2026).
 
-**Live app:** _add your Streamlit link here_
+**Live app:**  https://ev-forecast.streamlit.app/
 
 ## How it works
 
