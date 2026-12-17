@@ -42,24 +42,45 @@ def get_models():
     return train_models(load_training(ROOT / "data" / "train.csv"))
 
 
-@st.cache_data(ttl=1800, show_spinner="Fetching the latest prices and forecasts...")
+SOURCES = {"rates": fetch.agile_rates, "neso": fetch.neso_embedded, "weather": fetch.weather}
+STALE_LIMIT = pd.Timedelta(hours=6)   # how old a saved copy may be when a source is unavailable
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_source(name):
+    """One source, cached for 30 minutes. A failure raises, so it is not cached."""
+    return SOURCES[name](get=GET), pd.Timestamp.now(tz=TZ)
+
+
+@st.cache_resource
+def last_good():
+    """The most recent successful download of each source, shared by all visitors."""
+    return {}
+
+
 def get_live():
-    out, errors = {}, {}
-    for name, fn in (("rates", fetch.agile_rates), ("neso", fetch.neso_embedded), ("weather", fetch.weather)):
-        try:
-            out[name] = fn(get=GET)
-        except Exception as e:  # show a readable message instead of a crash
-            errors[name] = f"{type(e).__name__}: {e}"
+    out, errors, stale = {}, {}, {}
+    saved = last_good()
+    with st.spinner("Fetching the latest prices and forecasts..."):
+        for name in SOURCES:
+            try:
+                out[name], when = fetch_source(name)
+                saved[name] = (out[name], when)
+            except Exception as e:  # use the last good copy if it is recent, else report the error
+                if name in saved and pd.Timestamp.now(tz=TZ) - saved[name][1] <= STALE_LIMIT:
+                    out[name], stale[name] = saved[name]
+                else:
+                    errors[name] = f"{type(e).__name__}: {e}"
     out["fetched_at"] = pd.Timestamp.now(tz=TZ)
-    return out, errors
+    return out, errors, stale
 
 
 # ---------------------------------------------------------------- page
 st.title("When should I charge? Agile Octopus forecast for the West Midlands")
 st.caption("A demonstration from an MSc Data Science dissertation (University of Wolverhampton). "
-           "**Live forecast**: prices are forecast up to three days beyond the last published day, then the cheapest "
-           "half-hours are picked for your charging window. **Look back**: replay any night of the dissertation's "
-           "test year and see what the forecast plan would have cost.")
+           "**Look back**: replay any night of the dissertation's test year and see what the forecast plan would have "
+           "cost. **Live forecast**: prices are forecast up to three days beyond the last published day, then the "
+           "cheapest half-hours are picked for your charging window.")
 
 # ---------------------------------------------------------------- driver settings
 with st.sidebar:
@@ -80,14 +101,19 @@ with st.sidebar:
 
 def live_tab():
     models = get_models()
-    live, errors = get_live()
+    live, errors, stale = get_live()
     if errors:
-        st.error("Some live data could not be fetched, so the forecast cannot be made right now.\n\n"
-                 + "\n".join(f"- **{k}**: {v}" for k, v in errors.items()))
+        busy = any("429" in v for v in errors.values())
+        st.error("Some live data could not be fetched, so the forecast cannot be made right now."
+                 + (" A data provider is limiting requests at the moment; this usually clears within a few minutes."
+                    if busy else "") + "\n\n"
+                 + "\n".join(f"- **{k}**: {v}" for k, v in errors.items())
+                 + "\n\nThe **Look back at the test year** tab does not need live data and still works.")
         if st.button("Try again"):
-            get_live.clear()
             st.rerun()
         return
+    for k, when in stale.items():
+        st.info(f"The {k} data could not be refreshed just now, so the copy downloaded at {when:%H:%M} is used.")
 
     table, info = make_forecast(models, live["rates"], live["neso"], live["weather"])
     vat = info["vat"]
@@ -301,8 +327,8 @@ def lookback_tab():
                "the small difference coming from the scikit-learn version (see Appendix A).")
 
 
-tab_live, tab_back = st.tabs(["Live forecast", "Look back at the test year"])
-with tab_live:
-    live_tab()
+tab_back, tab_live = st.tabs(["Look back at the test year", "Live forecast"])
 with tab_back:
     lookback_tab()
+with tab_live:
+    live_tab()

@@ -2,15 +2,15 @@
 
 A Streamlit app with two tabs:
 
-- **Live forecast** forecasts Agile Octopus electricity prices for the West Midlands (region E)
-  up to three days beyond the last published day, and plans the cheapest half-hours to charge an
-  electric car.
 - **Look back at the test year** replays any night of the dissertation's test year
   (1 October 2025 to 29 September 2026) with the forecasts the model made at the time, and shows
   what the forecast plan, a midnight timer, charging immediately and perfect foresight would have
   cost on the prices actually charged, for that night and for the whole year.
+- **Live forecast** forecasts Agile Octopus electricity prices for the West Midlands (region E)
+  up to three days beyond the last published day, and plans the cheapest half-hours to charge an
+  electric car.
 
-It is a live demonstration of the gradient boosting model from the MSc Data Science dissertation
+It demonstrates the gradient boosting model from the MSc Data Science dissertation
 *Forecast-based smart EV charging on Agile Octopus prices* (Saheed, student 2538938,
 University of Wolverhampton, 2026).
 

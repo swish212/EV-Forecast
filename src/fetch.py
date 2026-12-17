@@ -7,6 +7,8 @@
 Each function returns a pandas object on a UTC index so that it lines up with
 the training data.
 """
+import time
+
 import pandas as pd
 import requests
 
@@ -21,8 +23,19 @@ OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 LAT, LON = 52.55, -2.18  # same point as the training weather file
 
 
+RETRY_STATUS = {429, 500, 502, 503, 504}
+WAITS = (2, 5, 10)  # seconds between attempts
+
+
 def _get(url, params=None):
-    r = requests.get(url, params=params, timeout=TIMEOUT, headers={"User-Agent": "agile-ev-forecast"})
+    """GET a JSON response. Busy or rate-limited replies (429, 5xx) are retried up to
+    three times, waiting as the server asks (Retry-After) or 2, 5 and 10 seconds."""
+    for attempt in range(len(WAITS) + 1):
+        r = requests.get(url, params=params, timeout=TIMEOUT, headers={"User-Agent": "agile-ev-forecast"})
+        if r.status_code not in RETRY_STATUS or attempt == len(WAITS):
+            break
+        wait = r.headers.get("Retry-After", "")
+        time.sleep(min(float(wait), 30) if wait.replace(".", "", 1).isdigit() else WAITS[attempt])
     r.raise_for_status()
     return r.json()
 
