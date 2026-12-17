@@ -1,13 +1,13 @@
-"""Feature building shared by training and live forecasting.
+"""Feature building and model training for the walk-forward test (src/lookback.py).
 
 The features are the same as in the dissertation notebook (Stage 2):
 calendar terms on the local clock, Agile prices h, h+1, 7 and 14 days earlier,
 the mean and minimum price of the origin day, embedded wind and solar
 generation (NESO), and wind speed, solar radiation and cloud cover (Open-Meteo).
 
-Prices are modelled WITHOUT VAT. The training prices (Oct 2024 - Sep 2026)
-include VAT at 5%, but VAT on household electricity in Great Britain is 0% from
-1 October 2026, so the app converts everything to ex-VAT before modelling.
+The training prices (Oct 2024 - Sep 2026) include VAT at 5%. They are divided by 1.05 for
+modelling and the forecasts multiplied back, which leaves the gradient boosting forecasts
+unchanged because the model's splits and leaf values scale with the target.
 """
 import numpy as np
 import pandas as pd
@@ -57,7 +57,7 @@ def price_features(price: pd.Series, h: int) -> pd.DataFrame:
 
 
 def build_features(frame: pd.DataFrame, h: int) -> pd.DataFrame:
-    """frame: 30-minute UTC grid with column `price` (ex-VAT, p/kWh) and INPUTS."""
+    """frame: 30-minute UTC grid with column `price` (p/kWh) and INPUTS."""
     X = pd.concat([calendar(frame.index), price_features(frame["price"], h), frame[INPUTS]], axis=1)
     return X
 
