@@ -9,6 +9,7 @@ from src.features import HORIZONS, load_training, train_models, feature_names, T
 from src.forecast import make_forecast, slots_in_local_day
 from src.schedule import fill, plan, window
 from tests.make_samples import build
+from src.lookback import load_backtest, night, year
 
 
 @pytest.fixture(scope="session")
@@ -73,3 +74,22 @@ def test_app_runs(samples):
     assert not at.exception, at.exception
     assert len(at.error) == 0, [e.value for e in at.error]
     assert at.metric[0].value.startswith("£")
+    assert len(at.tabs) == 2
+    labels = [m.label for m in at.metric]
+    assert "Perfect foresight" in labels and "Forecast plan" in labels   # look-back tab rendered
+
+
+def test_lookback_reproduces_dissertation():
+    import datetime as dt
+    bt = load_backtest(ROOT / "data" / "backtest.csv")
+    assert len(bt) == 17472 and not bt.isna().any().any()
+    mae = {h: (bt[f"forecast_h{h}"] - bt["actual"]).abs().mean() for h in HORIZONS}
+    assert abs(mae[1] - 3.084) < 0.01 and abs(mae[2] - 3.455) < 0.01 and abs(mae[3] - 3.631) < 0.01  # Table A.2
+    y = year(bt, dt.time(18), dt.time(7), 8.4, 3.5, 2)                     # Commuter, two days ahead
+    assert y["nights"] == 363
+    a = y["annual"]
+    assert round(a["immediate"]) == 1121 and round(a["timer"]) == 556 and round(a["perfect"]) == 486   # Table 4.6
+    assert abs(a["forecast"] - 513) <= 2
+    one = night(bt, dt.date(2026, 2, 3), dt.time(18), dt.time(7), 8.4, 3.5, 2)
+    assert one["cost"]["perfect"] <= one["cost"]["forecast"] + 1e-9
+    assert abs(one["schedules"]["forecast"].sum() - 8.4) < 1e-9

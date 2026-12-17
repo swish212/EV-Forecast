@@ -1,8 +1,14 @@
 # When should I charge? Agile Octopus forecast for the West Midlands
 
-A Streamlit app that forecasts Agile Octopus electricity prices for the West Midlands (region E)
-up to three days beyond the last published day, and plans the cheapest half-hours to charge an
-electric car.
+A Streamlit app with two tabs:
+
+- **Live forecast** forecasts Agile Octopus electricity prices for the West Midlands (region E)
+  up to three days beyond the last published day, and plans the cheapest half-hours to charge an
+  electric car.
+- **Look back at the test year** replays any night of the dissertation's test year
+  (1 October 2025 to 29 September 2026) with the forecasts the model made at the time, and shows
+  what the forecast plan, a midnight timer, charging immediately and perfect foresight would have
+  cost on the prices actually charged, for that night and for the whole year.
 
 It is a live demonstration of the gradient boosting model from the MSc Data Science dissertation
 *Forecast-based smart EV charging on Agile Octopus prices* (Saheed, student 2538938,
@@ -26,6 +32,15 @@ University of Wolverhampton, 2026).
    origin day's mean and minimum; embedded wind and solar; wind speed, radiation and cloud cover.
 3. **Plans charging.** For your plug-in time, departure time, energy and charger power, it picks the
    cheapest half-hours and compares the cost with charging immediately and with a midnight timer.
+
+## The look-back tab
+
+`data/backtest.csv` holds the walk-forward forecasts for every half-hour of the test year at one, two
+and three days ahead: twelve monthly folds, each model trained only on data up to three days before
+its test month, exactly as in Chapter 3 of the dissertation. It is made by `python make_backtest.py`
+(about half a minute) so the app does not refit 36 models when it starts. Prices in this tab include
+VAT at 5%, as charged at the time. With the default settings (the Commuter profile, two days ahead)
+the yearly figures reproduce Table 4.6 of the dissertation to within about £1.
 
 ## How far to trust it
 
@@ -61,8 +76,11 @@ pytest -q
 | `src/features.py` | Feature building and model training, shared by training and live forecasting |
 | `src/forecast.py` | Builds the live half-hourly forecast |
 | `src/schedule.py` | Cheapest-slots charging scheduler and costing |
+| `src/lookback.py` | Walk-forward test and costing for the look-back tab |
+| `make_backtest.py` | Rebuilds `data/backtest.csv` |
+| `data/backtest.csv` | Walk-forward forecasts for the test year, 1–3 days ahead (17,472 half-hours) |
 | `data/train.csv` | Cleaned training data, 30 Sep 2024 to 29 Sep 2026 (35,040 half-hours) |
-| `tests/` | Automated tests using generated sample API responses |
+| `tests/` | Six automated tests using generated sample API responses and the saved test-year forecasts |
 
 ## Data sources and licences
 
